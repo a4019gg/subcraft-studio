@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barotrauma Craft Card Generator</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="brand-icon">⚙</span>
+    <span>Barotrauma Craft Card Generator</span>
+  </div>
+  <div class="controls">
+    <button id="btnPickSteamapps" class="primary">Выбрать папку steamapps</button>
+    <button id="btnPickCustom" title="Выбрать отдельную папку игры или мода">+ Отдельная папка</button>
+    <select id="langSelect" title="Язык локализации">
+      <option value="Russian">Русский</option>
+      <option value="English">English</option>
+    </select>
+    <button id="btnExport" disabled>Скачать PNG</button>
+  </div>
+</header>
+
+<div class="main-layout">
+  <aside class="sidebar">
+    <div class="sidebar-top">
+      <div class="filter-row">
+        <select id="pkgFilter">
+          <option value="ALL">Все источники (Ванила + DLC + Моды)</option>
+        </select>
+      </div>
+      <input type="text" id="searchInput" class="search-box" placeholder="Поиск по названию или ID..." disabled />
+      <div id="statsLabel" class="stats-label">Выберите папку steamapps для индексации</div>
+    </div>
+    <div id="itemList" class="item-list"></div>
+  </aside>
+
+  <main class="workspace">
+    <div id="recipeTabs" class="recipe-tabs"></div>
+
+    <div id="cardWrapper" class="card-wrapper hidden">
+      <div id="craftCard" class="craft-card">
+        <div class="card-header">
+          <div class="result-icon-box" id="resultIconBox">
+            <span id="resultAmount" class="result-amount-badge hidden"></span>
+          </div>
+          <div class="card-title-block">
+            <div id="cardPkgTag" class="card-pkg-tag">VANILLA</div>
+            <div id="cardItemName" class="card-item-name">Название предмета</div>
+            <div id="cardItemId" class="card-item-id">identifier</div>
+          </div>
+        </div>
+
+        <div id="cardMeta" class="card-meta"></div>
+
+        <div id="fabricateSection">
+          <div class="section-title">Требуемые компоненты</div>
+          <div id="ingredientsGrid" class="ingredients-grid"></div>
+        </div>
+
+        <div id="deconstructSection" class="hidden">
+          <div class="section-title">Разборка (Deconstruct)</div>
+          <div id="deconstructGrid" class="ingredients-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="emptyState" class="empty-state">
+      <p>1. Нажми <b>«Выбрать папку steamapps»</b> (например, <code>C:\Program Files (x86)\Steam\steamapps</code>)</p>
+      <p>2. Парсер автоматически найдёт <b>Vanilla</b>, <b>DLC</b>, <b>LocalMods</b> и все моды из <b>Workshop (602960)</b></p>
+      <p>3. Выбери предмет слева и скачай готовую карточку в PNG</p>
+    </div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
