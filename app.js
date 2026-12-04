@@ -657,51 +657,82 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// === СОБЫТИЯ ===
-dom.btnPickSteamapps.addEventListener('click', async () => {
-  try {
-    const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
-    await scanSteamapps(dirHandle);
-  } catch (err) {
-    if (err.name !== 'AbortError') {
-      console.error(err);
-      dom.statsLabel.textContent = `Ошибка доступа: ${err.message}`;
+// === СОБЫТИЯ (с поддержкой Program Files через webkitdirectory) ===
+function pickDirectoryFallback() {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.webkitdirectory = true;
+    input.multiple = true;
+    input.onchange = () => resolve(Array.from(input.files || []));
+    input.click();
+  });
+}
+
+async function indexFromFileList(files) {
+  resetState();
+  dom.statsLabel.textContent = 'Индексация выбранных файлов...';
+
+  const manifestEntries = [];
+
+  for (const file of files) {
+    const rel = file.webkitRelativePath.replace(/\\/g, '/');
+    const lowerRel = rel.toLowerCase();
+    const parts = rel.split('/');
+
+    // Фильтруем только нужные расширения
+    const isWantedExt =
+      lowerRel.endsWith('.xml') ||
+      lowerRel.endsWith('.png') ||
+      lowerRel.endsWith('.jpg') ||
+      lowerRel.endsWith('.jpeg');
+
+    if (!isWantedExt) continue;
+
+    // Определяем виртуальный префикс (game/... или ws/<id>/...)
+    const commonIdx = parts.findIndex(p => p.toLowerCase() === 'barotrauma');
+    const wsIdx = parts.findIndex(p => p === '602960');
+
+    let virtualPath = null;
+    if (commonIdx !== -1) {
+      virtualPath = 'game/' + parts.slice(commonIdx + 1).join('/');
+    } else if (wsIdx !== -1 && parts.length > wsIdx + 2) {
+      const modId = parts[wsIdx + 1];
+      virtualPath = `ws/${modId}/` + parts.slice(wsIdx + 2).join('/');
+    } else {
+      virtualPath = 'custom/' + parts.slice(1).join('/');
+    }
+
+    // Оборачиваем File в совместимый с FileSystemFileHandle интерфейс
+    const pseudoHandle = { getFile: async () => file };
+    state.fileIndex.set(virtualPath.toLowerCase(), pseudoHandle);
+
+    const fileNameLower = parts[parts.length - 1].toLowerCase();
+    if (fileNameLower === 'vanilla.xml' && lowerRel.includes('contentpackages/vanilla.xml')) {
+      manifestEntries.push({ id: 'vanilla', name: 'Vanilla', type: 'Vanilla', rootPrefix: 'game', manifestHandle: pseudoHandle });
+    } else if (fileNameLower === 'filelist.xml') {
+      const vParts = virtualPath.split('/');
+      // Берем только корневые filelist.xml пакетов (DLC/*, LocalMods/*, ws/<id>, custom)
+      if (vParts[0] === 'game' && (vParts[1]?.toLowerCase() === 'dlc' || vParts[1]?.toLowerCase() === 'localmods') && vParts.length === 4) {
+        manifestEntries.push({ id: `${vParts[1]}_${vParts[2]}`, name: vParts[2], type: vParts[1], rootPrefix: vParts.slice(0, 3).join('/'), manifestHandle: pseudoHandle });
+      } else if (vParts[0] === 'ws' && vParts.length === 3) {
+        manifestEntries.push({ id: `ws_${vParts[1]}`, name: `Workshop #${vParts[1]}`, type: 'Workshop', rootPrefix: vParts.slice(0, 2).join('/'), manifestHandle: pseudoHandle });
+      } else if (vParts[0] === 'custom' && vParts.length === 2) {
+        manifestEntries.push({ id: 'custom', name: parts[0], type: 'Custom', rootPrefix: 'custom', manifestHandle: pseudoHandle });
+      }
     }
   }
+
+  state.packages = manifestEntries;
+  await parseAllPackages();
+}
+
+dom.btnPickSteamapps.addEventListener('click', async () => {
+  const files = await pickDirectoryFallback();
+  if (files.length > 0) await indexFromFileList(files);
 });
 
 dom.btnPickCustom.addEventListener('click', async () => {
-  try {
-    const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
-    await scanCustomFolder(dirHandle);
-  } catch (err) {
-    if (err.name !== 'AbortError') {
-      console.error(err);
-      dom.statsLabel.textContent = `Ошибка доступа: ${err.message}`;
-    }
-  }
-});
-
-dom.searchInput.addEventListener('input', renderItemList);
-dom.pkgFilter.addEventListener('change', renderItemList);
-dom.langSelect.addEventListener('change', () => {
-  renderItemList();
-  renderCraftCard();
-});
-
-dom.btnExport.addEventListener('click', async () => {
-  if (!state.selectedItemId) return;
-  try {
-    const dataUrl = await htmlToImage.toPng(dom.craftCard, {
-      pixelRatio: 2,
-      backgroundColor: '#0d141d'
-    });
-    const link = document.createElement('a');
-    link.download = `craft_${state.selectedItemId}.png`;
-    link.href = dataUrl;
-    link.click();
-  } catch (err) {
-    console.error('Ошибка экспорта PNG:', err);
-    alert('Не удалось сохранить PNG. Подробности в консоли (F12).');
-  }
+  const files = await pickDirectoryFallback();
+  if (files.length > 0) await indexFromFileList(files);
 });
